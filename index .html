@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>দর টানা বাজার</title>
+<meta name="claude:search" content="Bengali hidden-box auction game. Bid against smart bots with hints, power-ups, sounds and animations. Three difficulty levels, optional multiplayer rooms. Similar to a bluffing auction party game.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:radial-gradient(circle at 50% 20%,#3b2470,#0d0a1c 70%);color:#fff;font-family:system-ui,sans-serif;min-height:100vh;padding:14px;text-align:center}
+main{max-width:430px;margin:auto}
+h1{font-size:30px;color:#ffc83d;text-shadow:0 4px 0 #7a4b00;margin:8px 0}
+button,input,select{font:inherit;border:0;border-radius:12px;padding:11px;width:100%;margin-top:8px}
+button{background:#ffc83d;color:#231500;font-weight:700;box-shadow:0 4px 0 #9a6b00}
+button:active{transform:translateY(3px);box-shadow:none}
+button:disabled{opacity:.4}
+button.alt{background:#5ee0c0;box-shadow:0 4px 0 #1d7e69}
+input,select{background:#241c42;color:#fff}
+.hide{display:none}
+.row{display:flex;gap:8px}
+.stage{height:190px;perspective:700px;display:flex;align-items:center;justify-content:center}
+.box{width:100px;height:100px;position:relative;transform-style:preserve-3d;animation:spin 7s linear infinite}
+.f{position:absolute;width:100px;height:100px;background:linear-gradient(135deg,#c8842f,#7b4512);border:5px solid #ffc83d;display:flex;align-items:center;justify-content:center;font-size:40px}
+.f1{transform:translateZ(50px)}.f2{transform:rotateY(180deg) translateZ(50px)}.f3{transform:rotateY(90deg) translateZ(50px)}.f4{transform:rotateY(-90deg) translateZ(50px)}.f5{transform:rotateX(-90deg) translateZ(50px)}
+.lid{transform:translateY(-50px) rotateX(90deg);transition:transform .7s}
+.open .lid{transform:translateY(-100px) rotateX(35deg)}
+@keyframes spin{from{transform:rotateX(-22deg) rotateY(0)}to{transform:rotateX(-22deg) rotateY(360deg)}}
+.prize{position:absolute;font-size:70px;animation:rise .9s ease-out both;z-index:2}
+@keyframes rise{from{transform:translateY(40px) scale(.2) rotateY(0);opacity:0}to{transform:translateY(-55px) scale(1.2) rotateY(360deg);opacity:1}}
+.shake{animation:shake .5s 3}
+@keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+.card{background:#ffffff14;border-radius:14px;padding:10px;margin-top:10px}
+.pl{display:flex;justify-content:space-between;padding:5px 8px;border-radius:8px}
+.pl.top{background:#ffc83d33}
+#log{font-size:14px;color:#c9c1ee;min-height:60px}
+#time{font-size:22px;color:#5ee0c0;font-weight:700}
+.low{color:#ff5a5a!important;animation:lw .5s infinite}@keyframes lw{50%{transform:scale(1.25)}}
+.pop{animation:pop .4s}@keyframes pop{50%{transform:scale(1.06);background:#ffc83d44}}
+.cf{position:fixed;top:-30px;font-size:26px;animation:fall 2.2s linear forwards;pointer-events:none;z-index:9}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+.open{filter:drop-shadow(0 0 22px #ffc83d)}
+</style>
+</head>
+<body>
+<main>
+<h1>দর টানা বাজার</h1>
+<div id="stage" class="stage"><div class="box" id="box"><div class="f f1">?</div><div class="f f2">?</div><div class="f f3">?</div><div class="f f4">?</div><div class="f f5"></div><div class="f lid"></div></div></div>
+
+<section id="menu">
+<input id="name" maxlength="12" placeholder="তোমার নাম">
+<select id="bots"><option value="1">১টা বট</option><option value="3" selected>৩টা বট</option><option value="5">৫টা বট</option></select>
+<select id="lvl"><option value="0">সহজ বট</option><option value="1" selected>মাঝারি বট</option><option value="2">কঠিন বট</option></select>
+<button id="solo">বটের সাথে খেলো</button>
+<button class="alt" id="host">মাল্টিপ্লেয়ার রুম বানাও</button>
+<div class="row"><input id="code" inputmode="numeric" maxlength="6" placeholder="রুম কোড"><button class="alt" id="join">যোগ দাও</button></div>
+<button class="alt" id="snd">🔊 সাউন্ড চালু</button>
+<div class="card">লুকানো বাক্সের নিলাম। হিন্ট দেখো, চাইলে ধোঁকা দাও, দর হাঁকো। ৮ রাউন্ড শেষে যার কয়েন বেশি, সে জেতে।</div>
+<p style="margin-top:18px;color:#c9c1ee;font-size:14px">Made by TRX MAHIM<br>Made for fun</p>
+</section>
+
+<section id="lobby" class="hide">
+<div class="card">রুম কোড<h1 id="room"></h1><div id="who"></div></div>
+<button id="start">খেলা শুরু</button>
+</section>
+
+<section id="game" class="hide">
+<div><span id="round"></span> · <span id="time"></span></div>
+<div class="card" id="hint"></div>
+<div class="card">সর্বোচ্চ দর: <b id="bid"></b></div>
+<div class="row" id="bids"><button data-add="50">+৫০</button><button data-add="100">+১০০</button><button data-add="200">+২০০</button></div>
+<div class="row"><button class="alt" id="peek">গুপ্ত চোখ</button><button class="alt" id="shield">ঢাল</button></div>
+<div class="row"><button class="alt" id="dbl">💰 ডবল</button><button class="alt" id="tm">⏱ +৮ সেকেন্ড</button></div>
+<div class="row" id="talk"><button class="alt" data-say="0">দামি!</button><button class="alt" data-say="1">বিপদ!</button><button class="alt" data-say="2">ফাঁকা</button></div>
+<div class="card" id="scores"></div>
+<div class="card" id="log"></div>
+<button id="again" class="hide">মেনুতে যাও</button>
+</section>
+<button class="alt hide" id="mic">🎤 ভয়েস চালু করো</button>
+<p id="msg" class="card hide"></p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const ITEMS=[["👑","সোনার মুকুট",600,1],["💎","হীরা",900,0],["⌚","পুরনো ঘড়ি",350,1],["🥚","সোনার ডিম",450,1],["📻","ভাঙা রেডিও",50,1],["📦","খালি বাক্স",0,0],["💣","বোমা",-200,1],["🐍","সাপ",-100,0],["🪞","জাদুর আয়না","mirror",0],["🎰","জ্যাকপট",1200,1],["🏺","প্রাচীন কলস",500,0],["🍀","ভাগ্যের ক্লোভার",320,0],["🧨","ডিনামাইট",-350,1],["🕷️","মাকড়সা",-50,0]];
+const SAY=["এটা দামি!","সাবধান, বিপদ!","ভিতরে ফাঁকা"];
+const BOTS=["রোবু","মিনা","টিটু","জরিনা","ভোলা"];
+const ROUNDS=8, pick=a=>a[Math.random()*a.length|0];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+let G=null, me=0, peer=null, hostConn=null, conns={}, isHost=true, timer=null, lastRound=-1, lastOpen=false;
+
+let AC=null,mute=false,P=null;
+function sfx(k){if(mute)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+const T={bid:[[660,.08]],tick:[[900,.05]],pw:[[500,.08],[800,.1]],good:[[523,.1],[659,.1],[784,.2]],bad:[[220,.2],[150,.35]],win:[[523,.12],[659,.12],[784,.12],[1046,.3]]}[k]||[];
+let t=AC.currentTime;T.forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type=k==="bad"?"sawtooth":"triangle";o.frequency.value=f;g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d);t+=d})}catch(e){}}
+const vib=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+function confetti(){for(let i=0;i<24;i++){const e=document.createElement("div");e.className="cf";e.textContent=pick(["🪙","✨","🎉","💰"]);e.style.left=Math.random()*100+"vw";e.style.animationDelay=Math.random()*.6+"s";document.body.appendChild(e);setTimeout(()=>e.remove(),3200)}}
+function newPlayer(name,bot){return {name,bot,coin:1000,peek:1,shield:1,dbl:1,tm:1,dbld:false,hint:"",guard:false,limit:0}}
+function hints(it){
+  const v=it[2], mir=v==="mirror";
+  const h=[it[3]?"জিনিসটায় ধাতু আছে":"জিনিসটায় কোনো ধাতু নেই"];
+  h.push(mir?"এর কোনো নির্দিষ্ট দাম নেই":v>300?"দাম ৩০০-এর বেশি":"দাম ৩০০ বা তার কম");
+  h.push(!mir&&v<0?"বিপদ আছে!":"এটা কয়েন কাটবে না");
+  const other=pick(ITEMS.filter(x=>x!==it));
+  h.push("এটা "+other[1]+" নয়");
+  return h;
+}
+function log(t){G.log.unshift(t);G.log.length=Math.min(G.log.length,4)}
+function begin(){
+  G.round=0;G.last=null;G.players.forEach(p=>Object.assign(p,{coin:1000,peek:1,shield:1,dbl:1,tm:1}));G.diff=G.diff??1;
+  G.log=[];nextRound();
+  clearInterval(timer);timer=setInterval(tick,1000);
+}
+function nextRound(){
+  if(G.round>=ROUNDS){G.phase="end";return sync()}
+  G.round++;G.phase="bid";G.bid=0;G.lead=-1;G.time=20;G.item=pick(ITEMS);
+  const pool=hints(G.item).sort(()=>Math.random()-.5);
+  G.players.forEach((p,i)=>{
+    p.hint=pool[i%pool.length];p.guard=false;
+    const v=G.item[2];
+    let guess=100+Math.random()*250;
+    if(/বেশি/.test(p.hint))guess=350+Math.random()*250;
+    if(/বিপদ আছে/.test(p.hint))guess=0;
+    if(/তার কম/.test(p.hint))guess=Math.random()*180;
+    const k=[.1,.4,.75][G.diff],tv=v==="mirror"?150:v;
+    guess=guess*(1-k)+Math.max(0,tv)*k;
+    if(k>.5&&tv<0&&Math.random()<.6)guess=0;
+    p.dbld=false;p.limit=Math.min(p.coin,guess);
+  });
+  sync();
+}
+function bid(i,add){
+  const p=G.players[i], n=G.bid+add;
+  if(G.phase!=="bid"||G.lead===i||![50,100,200].includes(add)||n>p.coin)return;
+  G.bid=n;G.lead=i;G.time=Math.max(G.time,6);log(p.name+" দর দিল "+n);sync();
+}
+function act(i,m){
+  const p=G.players[i];
+  if(!p||!G.phase)return;
+  if(m.t==="bid")bid(i,m.add);
+  if(G.phase!=="bid")return;
+  if(m.t==="say"&&SAY[m.s]){log(p.name+": "+SAY[m.s]);sync()}
+  if(m.t==="peek"&&p.peek){
+    const o=pick(G.players.filter(x=>x!==p&&x.hint!==p.hint));
+    if(o){p.peek=0;p.hint+=" | "+o.name+"-এর হিন্ট: "+o.hint;sync()}
+  }
+  if(m.t==="shield"&&p.shield){p.shield=0;p.guard=true;sync()}
+  if(m.t==="dbl"&&p.dbl){p.dbl=0;p.dbld=true;log(p.name+" ডবল চালু করল 💰");sync()}
+  if(m.t==="tm"&&p.tm){p.tm=0;G.time+=8;log(p.name+" সময় বাড়াল ⏱");sync()}
+}
+function reveal(){
+  G.phase="open";G.time=5;
+  const [icon,name,v]=G.item;
+  if(G.lead<0){log("কেউ কিনল না। ভিতরে ছিল "+name);return sync()}
+  const w=G.players[G.lead];
+  w.coin-=G.bid;
+  let text=w.name+" পেল "+name;
+  if(v==="mirror"){
+    const old=G.players[G.last];
+    if(old&&old!==w){const t=Math.min(150,old.coin);old.coin-=t;w.coin+=t;text+=" ("+old.name+" থেকে "+t+")"}
+  }else if(v<0&&w.guard){text+=" (ঢাল বাঁচাল!)"}
+  else{const x=w.dbld?v*2:v;w.coin=Math.max(0,w.coin+x);text+=" ("+(x>0?"+":"")+x+")"+(w.dbld?" 💰ডবল":"")}
+  G.last=G.lead;log(text);sync();
+}
+function tick(){
+  if(G.phase==="bid"){
+    G.time--;
+    const i=Math.random()*G.players.length|0, p=G.players[i];
+    if(p.bot&&Math.random()<[.5,.8,.95][G.diff]){
+      const add=pick(G.diff>1?[50,100,100,200]:[50,50,100]);
+      if(G.bid+add<=p.limit&&G.lead!==i&&(G.diff<2||G.time<=8||Math.random()<.4))bid(i,add);
+      else if(G.diff>0&&Math.random()<.2){const r=Math.random();
+        if(r<.3&&p.peek)act(i,{t:"peek"});else if(r<.45&&p.tm&&G.time<=3)act(i,{t:"tm"});else if(r<.6&&p.dbl&&p.limit>300)act(i,{t:"dbl"});else if(r<.75&&p.shield&&p.limit<60)act(i,{t:"shield"});else act(i,{t:"say",s:Math.random()*3|0});}
+    }
+    if(G.time<=0)return reveal();
+  }else if(G.phase==="open"){if(--G.time<=0)return nextRound()}
+  else return;
+  sync();
+}
+function view(i){
+  const p=G.players[i];
+  return {round:G.round,phase:G.phase,time:G.time,bid:G.bid,lead:G.lead,log:G.log,you:i,
+    hint:p.hint,peek:p.peek,shield:p.shield,dbl:p.dbl,tm:p.tm,coin:p.coin,
+    item:G.phase==="open"?G.item.slice(0,3):null,
+    players:G.players.map(x=>({name:x.name,coin:x.coin}))};
+}
+function sync(){
+  Object.entries(conns).forEach(([i,c])=>{if(c.open)c.send({t:"state",v:view(+i)})});
+  render(view(me));
+}
+function show(id){["menu","lobby","game"].forEach(s=>$(s).classList.toggle("hide",s!==id));$("mic").classList.toggle("hide",!peer||id==="menu")}
+function say(t){$("msg").textContent=t;$("msg").classList.toggle("hide",!t)}
+function render(v){
+  show("game");
+  if(P){
+    if(v.round===P.round&&v.phase==="bid"&&v.bid>P.bid){sfx("bid");vib(30)}
+    if(v.phase==="bid"&&v.time<=5&&v.time!==P.time)sfx("tick");
+    if(v.phase==="open"&&P.phase!=="open"){const ng=typeof v.item[2]==="number"&&v.item[2]<0;sfx(ng?"bad":"good");vib(ng?[200,80,200]:80);if(!ng&&v.lead===v.you)confetti()}
+    if(v.phase==="end"&&P.phase!=="end"){sfx("win");confetti()}
+    if(v.coin!==P.coin){const sc=$("scores");sc.classList.remove("pop");void sc.offsetWidth;sc.classList.add("pop")}
+  }
+  P={round:v.round,phase:v.phase,bid:v.bid,time:v.time,coin:v.coin};
+  $("time").classList.toggle("low",v.phase==="bid"&&v.time<=5);
+  $("round").textContent="রাউন্ড "+v.round+"/"+ROUNDS;
+  $("time").textContent=v.phase==="end"?"শেষ":v.time+"s";
+  $("hint").textContent="তোমার গোপন হিন্ট: "+v.hint;
+  $("bid").textContent=v.lead<0?"এখনো কেউ না":v.bid+" ("+v.players[v.lead].name+")";
+  const on=v.phase==="bid";
+  document.querySelectorAll("#bids button").forEach(b=>b.disabled=!on||v.lead===v.you||v.bid+ +b.dataset.add>v.coin);
+  document.querySelectorAll("#talk button").forEach(b=>b.disabled=!on);
+  $("dbl").disabled=!on||!v.dbl;$("tm").disabled=!on||!v.tm;$("peek").disabled=!on||!v.peek;$("shield").disabled=!on||!v.shield;
+  const best=Math.max(...v.players.map(p=>p.coin));
+  $("scores").innerHTML=v.players.map((p,i)=>'<div class="pl'+(p.coin===best?" top":"")+'"><span>'+esc(p.name)+(i===v.you?" (তুমি)":"")+'</span><b>'+p.coin+'</b></div>').join("");
+  $("log").innerHTML=v.log.map(esc).join("<br>");
+  const open=v.phase==="open";
+  if(open&&(!lastOpen||v.round!==lastRound)){
+    $("box").classList.add("open");
+    const e=document.createElement("div");e.className="prize";e.textContent=v.item[0];$("stage").appendChild(e);
+    if(v.item[2]<0){$("stage").classList.add("shake");navigator.vibrate&&navigator.vibrate(300)}
+  }
+  if(!open){$("box").classList.remove("open");$("stage").classList.remove("shake");document.querySelectorAll(".prize").forEach(e=>e.remove())}
+  lastOpen=open;lastRound=v.round;
+  $("again").classList.toggle("hide",v.phase!=="end");
+  if(v.phase==="end")say("🏆 বিজয়ী: "+v.players.filter(p=>p.coin===best).map(p=>p.name).join(", "));else say("");
+}
+function send(m){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume();if(m.t!=="bid"&&m.t!=="say")sfx("pw")}catch(e){}
+  isHost?act(me,m):hostConn&&hostConn.send(m)}
+const myName=()=>$("name").value.trim()||"খেলোয়াড়";
+function online(){if(window.Peer)return true;say("মাল্টিপ্লেয়ারের জন্য ইন্টারনেট চালু করে অ্যাপ আবার খোলো");return false}
+
+$("solo").onclick=()=>{
+  isHost=true;me=0;
+  G={diff:+$("lvl").value,players:[newPlayer(myName(),false),...BOTS.slice(0,+$("bots").value).map(n=>newPlayer(n+" 🤖",true))]};
+  begin();
+};
+function lobbyList(){
+  const names=G.players.map(p=>p.name);
+  $("who").textContent=names.join(", ");
+  voiceIds=[peer.id,...Object.values(conns).map(c=>c.peer)];callAll();Object.values(conns).forEach(c=>c.open&&c.send({t:"lobby",names,ids:voiceIds}));
+}
+$("host").onclick=()=>{
+  if(!online())return;
+  isHost=true;me=0;conns={};G={players:[newPlayer(myName(),false)]};
+  const code=String(100000+Math.random()*900000|0);
+  say("রুম বানানো হচ্ছে...");
+  peer=new Peer("dortana-"+code);hookCalls();
+  peer.on("open",()=>{say("");show("lobby");$("room").textContent=code;$("start").classList.remove("hide");lobbyList()});
+  peer.on("error",e=>say("সংযোগ সমস্যা: "+e.type));
+  peer.on("connection",c=>{
+    let seat=-1;
+    c.on("data",m=>{
+      if(!m)return;
+      if(m.t==="join"&&seat<0){
+        if(G.phase||G.players.length>=6)return c.send({t:"full"});
+        seat=G.players.length;conns[seat]=c;
+        G.players.push(newPlayer(String(m.name).slice(0,12),false));lobbyList();
+      }else if(seat>=0)act(seat,m);
+    });
+    c.on("close",()=>{
+      if(seat<0||!G)return;
+      delete conns[seat];
+      if(G.phase){G.players[seat].bot=true;G.players[seat].name+=" 🤖";sync()}
+      else{
+        const list=Object.keys(conns).map(Number).sort((a,b)=>a-b);
+        G.players.splice(seat,1);say("একজন বেরিয়ে গেছে, রুম আবার বানাও");lobbyList();
+        if(list.some(i=>i>seat))location.reload();
+      }
+      seat=-1;
+    });
+  });
+};
+$("start").onclick=()=>{G.diff=+$("lvl").value;
+  if(G.players.length<2)G.players.push(newPlayer("রোবু 🤖",true),newPlayer("মিনা 🤖",true));
+  begin();
+};
+$("join").onclick=()=>{
+  if(!online())return;
+  const code=$("code").value.trim();
+  if(!/^\d{6}$/.test(code))return say("৬ সংখ্যার রুম কোড দাও");
+  isHost=false;say("যোগ দেওয়া হচ্ছে...");
+  peer=new Peer();hookCalls();
+  peer.on("error",()=>say("রুম পাওয়া যায়নি"));
+  peer.on("open",()=>{
+    hostConn=peer.connect("dortana-"+code,{reliable:true});
+    hostConn.on("open",()=>hostConn.send({t:"join",name:myName()}));
+    hostConn.on("data",m=>{
+      if(m.t==="state")render(m.v);
+      if(m.t==="lobby"){if(m.ids){voiceIds=m.ids;callAll()}say("");show("lobby");$("room").textContent=code;$("who").textContent=m.names.join(", ");$("start").classList.add("hide")}
+      if(m.t==="full")say("রুম ভরা বা খেলা শুরু হয়ে গেছে");
+    });
+    hostConn.on("close",()=>say("হোস্ট বেরিয়ে গেছে"));
+  });
+};
+document.querySelectorAll("#bids button").forEach(b=>b.onclick=()=>send({t:"bid",add:+b.dataset.add}));
+document.querySelectorAll("#talk button").forEach(b=>b.onclick=()=>send({t:"say",s:+b.dataset.say}));
+$("peek").onclick=()=>send({t:"peek"});
+$("shield").onclick=()=>send({t:"shield"});
+$("dbl").onclick=()=>send({t:"dbl"});$("tm").onclick=()=>send({t:"tm"});
+$("snd").onclick=()=>{mute=!mute;$("snd").textContent=mute?"🔇 সাউন্ড বন্ধ":"🔊 সাউন্ড চালু"};
+let VS=null,voiceIds=[];const called=new Set(),aud={};
+function audioIn(call){call.on("stream",s=>{const a=aud[call.peer]||(aud[call.peer]=document.body.appendChild(new Audio()));a.srcObject=s;a.autoplay=true;a.play().catch(()=>{})})}
+function hookCalls(){peer.on("call",c=>{c.answer(VS||undefined);audioIn(c)})}
+function callAll(){if(!VS||!peer)return;voiceIds.forEach(id=>{if(id!==peer.id&&!called.has(id)){called.add(id);audioIn(peer.call(id,VS))}})}
+$("mic").onclick=async()=>{
+  try{VS=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return say("মাইক্রোফোনের অনুমতি দাও")}
+  $("mic").textContent="🎙️ ভয়েস চালু";callAll();
+};
+$("again").onclick=()=>location.reload();
+</script>
+</body>
+</html>
